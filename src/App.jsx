@@ -3,7 +3,10 @@ import { io } from "socket.io-client";
 import UserSelectorModal from "./components/UserSelectorModal";
 import { PRESET_USERS } from "./data/presetUsers";
 
-const SERVER_URL = "http://localhost:4000";
+const SERVER_URL =
+  import.meta.env.VITE_SERVER_URL ||
+  "https://coquettechat-server.onrender.com";
+
 const GROUP_CHAT_ID = "group:oficina";
 
 const QUICK_EMOJIS = [
@@ -59,6 +62,7 @@ export default function App() {
   const [errorMessage, setErrorMessage] = useState("");
   const [isDragging, setIsDragging] = useState(false);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+  const [viewerImage, setViewerImage] = useState(null);
 
   const socketRef = useRef(null);
   const bottomRef = useRef(null);
@@ -83,6 +87,20 @@ export default function App() {
     document.addEventListener("mousedown", handleClickOutside);
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, []);
+
+  useEffect(() => {
+    const handleEscape = (event) => {
+      if (event.key === "Escape") {
+        setViewerImage(null);
+        setShowEmojiPicker(false);
+      }
+    };
+
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("keydown", handleEscape);
     };
   }, []);
 
@@ -193,6 +211,7 @@ export default function App() {
     setUnreadByChat({});
     setOnlineUserIds([]);
     setShowEmojiPicker(false);
+    setViewerImage(null);
   };
 
   const privateChats = useMemo(() => {
@@ -223,6 +242,18 @@ export default function App() {
 
   const handleEmojiClick = (emoji) => {
     setMessage((prev) => prev + emoji);
+  };
+
+  const openImageViewer = (attachment) => {
+    if (!attachment?.url) return;
+    setViewerImage({
+      url: attachment.url,
+      fileName: attachment.fileName || "imagen",
+    });
+  };
+
+  const closeImageViewer = () => {
+    setViewerImage(null);
   };
 
   const sendMessage = async ({ text = "", attachment = null }) => {
@@ -340,13 +371,51 @@ export default function App() {
     if (msg.attachment?.type === "image") {
       return (
         <div className="space-y-2">
-          <img
-            src={msg.attachment.url}
-            alt={msg.attachment.fileName}
-            className="max-h-80 w-full rounded-2xl object-cover"
-          />
-          <div className={`text-xs ${isMine ? "text-pink-100" : "text-neutral-500"}`}>
-            {msg.attachment.fileName}
+          <button
+            type="button"
+            onClick={() => openImageViewer(msg.attachment)}
+            className="block w-full overflow-hidden rounded-2xl"
+            title="Abrir imagen"
+          >
+            <img
+              src={msg.attachment.url}
+              alt={msg.attachment.fileName}
+              className="max-h-80 w-full rounded-2xl object-cover transition hover:scale-[1.01] hover:opacity-95"
+            />
+          </button>
+
+          <div className="flex items-center justify-between gap-3">
+            <div className={`truncate text-xs ${isMine ? "text-pink-100" : "text-neutral-500"}`}>
+              {msg.attachment.fileName}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => openImageViewer(msg.attachment)}
+                className={`rounded-xl px-3 py-1 text-xs font-medium transition ${
+                  isMine
+                    ? "bg-pink-300 text-white hover:bg-pink-200"
+                    : "bg-pink-100 text-pink-600 hover:bg-pink-200"
+                }`}
+              >
+                Ver
+              </button>
+
+              <a
+                href={msg.attachment.url}
+                download={msg.attachment.fileName}
+                target="_blank"
+                rel="noreferrer"
+                className={`rounded-xl px-3 py-1 text-xs font-medium no-underline transition ${
+                  isMine
+                    ? "bg-pink-300 text-white hover:bg-pink-200"
+                    : "bg-pink-100 text-pink-600 hover:bg-pink-200"
+                }`}
+              >
+                ⬇ Descargar
+              </a>
+            </div>
           </div>
         </div>
       );
@@ -367,7 +436,7 @@ export default function App() {
         >
           <div className="font-semibold">📎 {msg.attachment.fileName}</div>
           <div className={`mt-1 text-xs ${isMine ? "text-pink-100" : "text-neutral-500"}`}>
-            {formatFileSize(msg.attachment.size)} · click para abrir
+            {formatFileSize(msg.attachment.size)} · click para descargar
           </div>
         </a>
       );
@@ -648,6 +717,47 @@ export default function App() {
               </div>
             </div>
           </main>
+        </div>
+      )}
+
+      {viewerImage && (
+        <div
+          className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/90 p-4"
+          onClick={closeImageViewer}
+        >
+          <button
+            type="button"
+            onClick={closeImageViewer}
+            className="absolute right-4 top-4 rounded-full bg-white/10 px-4 py-2 text-sm font-medium text-white backdrop-blur transition hover:bg-white/20"
+          >
+            ✕ Cerrar
+          </button>
+
+          <a
+            href={viewerImage.url}
+            download={viewerImage.fileName}
+            target="_blank"
+            rel="noreferrer"
+            className="absolute left-4 top-4 rounded-full bg-white/10 px-4 py-2 text-sm font-medium text-white no-underline backdrop-blur transition hover:bg-white/20"
+            onClick={(e) => e.stopPropagation()}
+          >
+            ⬇ Descargar
+          </a>
+
+          <div
+            className="flex max-h-full max-w-6xl flex-col items-center gap-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <img
+              src={viewerImage.url}
+              alt={viewerImage.fileName}
+              className="max-h-[80vh] max-w-full rounded-2xl object-contain shadow-2xl"
+            />
+
+            <div className="rounded-full bg-white/10 px-4 py-2 text-sm text-white backdrop-blur">
+              {viewerImage.fileName}
+            </div>
+          </div>
         </div>
       )}
     </div>
